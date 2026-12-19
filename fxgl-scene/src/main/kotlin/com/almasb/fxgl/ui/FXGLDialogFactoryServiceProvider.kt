@@ -30,11 +30,11 @@ import java.util.function.Consumer
 import java.util.function.Predicate
 
 /**
- *
+ * Default dialog factory. Override individual methods to customize dialog content.
  *
  * @author Almas Baimagambetov (almaslvl@gmail.com)
  */
-class FXGLDialogFactoryServiceProvider : DialogFactoryService() {
+open class FXGLDialogFactoryServiceProvider : DialogFactoryService() {
 
     @Inject("fontSizeScaleUI")
     private var fontSizeScaleUI = 1.0

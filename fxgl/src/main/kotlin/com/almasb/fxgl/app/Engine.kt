@@ -96,8 +96,9 @@ internal class Engine(val settings: ReadOnlyGameSettings) {
     }
 
     private fun injectDependenciesIntoService(service: EngineService) {
-        findFieldsByAnnotation(service, Inject::class.java).forEach { field ->
-            val injectKey = field.getDeclaredAnnotation(Inject::class.java).value
+        val hierarchy = generateSequence<Class<*>>(service.javaClass) { it.superclass }
+        for (field in hierarchy.flatMap { it.declaredFields.asSequence() }) {
+            val injectKey = field.getDeclaredAnnotation(Inject::class.java)?.value ?: continue
 
             if (injectKey !in environmentVars) {
                 throw IllegalArgumentException("Cannot inject @Inject($injectKey). No value present for $injectKey")

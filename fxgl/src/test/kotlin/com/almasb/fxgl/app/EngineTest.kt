@@ -8,7 +8,15 @@ package com.almasb.fxgl.app
 
 import com.almasb.fxgl.core.EngineService
 import com.almasb.fxgl.core.Inject
+import com.almasb.fxgl.localization.LocalizationService
 import com.almasb.fxgl.test.RunWithFX
+import com.almasb.fxgl.ui.DialogFactoryService
+import com.almasb.fxgl.ui.FXGLDialogFactoryServiceProvider
+import com.almasb.fxgl.ui.FXGLUIFactoryServiceProvider
+import com.almasb.fxgl.ui.UIFactoryService
+import javafx.scene.control.Button
+import javafx.scene.layout.Pane
+import javafx.scene.text.Text
 import org.hamcrest.CoreMatchers.*
 import org.hamcrest.MatcherAssert.*
 import org.junit.jupiter.api.*
@@ -16,6 +24,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
+import java.util.function.Consumer
 import kotlin.IllegalArgumentException
 
 /**
@@ -71,6 +80,39 @@ class EngineTest {
     }
 
     @Test
+    fun `Custom factories replace defaults and inherit injected dependencies`() {
+        val customSettings = GameSettings(fontSizeScaleUI = 1.5)
+        customSettings.engineServices.retainAll(listOf(
+                LocalizationService::class.java,
+                FXGLUIFactoryServiceProvider::class.java,
+                FXGLDialogFactoryServiceProvider::class.java
+        ))
+        customSettings.setEngineServiceProvider(UIFactoryService::class.java, CustomUIFactory::class.java)
+        customSettings.setEngineServiceProvider(DialogFactoryService::class.java, CustomDialogFactory::class.java)
+
+        assertTrue(FXGLUIFactoryServiceProvider::class.java !in customSettings.engineServices)
+        assertTrue(FXGLDialogFactoryServiceProvider::class.java !in customSettings.engineServices)
+
+        engine = Engine(customSettings.toReadOnly())
+        engine.initServices()
+
+        val ui = engine.getService(UIFactoryService::class.java) as CustomUIFactory
+        val dialogs = engine.getService(DialogFactoryService::class.java)
+        assertTrue(dialogs is CustomDialogFactory)
+        assertThat(ui.newText("Test", 12.0).id, `is`("custom-text"))
+
+        val answers = mutableListOf<Boolean>()
+        val pane = dialogs.confirmationDialog("Exit?") { answers.add(it) }
+        assertThat(pane.id, `is`("custom-confirmation"))
+        assertTrue(answers.isEmpty())
+        (pane.children.single() as Button).fire()
+        assertTrue(answers.single())
+
+        dialogs.messageDialog("Hello")
+        assertThat(ui.requestedSize, `is`(27.0))
+    }
+
+    @Test
     fun `Failed dependencies are thrown`() {
         engine = Engine(GameSettings().also {
             it.engineServices.clear()
@@ -93,6 +135,23 @@ class EngineTest {
         }
 
         assertThat(e.message, containsString("No value present"))
+    }
+
+    class CustomUIFactory : FXGLUIFactoryServiceProvider() {
+        var requestedSize = 0.0
+
+        override fun newText(message: String, fontSize: Double): Text {
+            requestedSize = fontSize
+            return Text(message).apply { id = "custom-text" }
+        }
+    }
+
+    class CustomDialogFactory : FXGLDialogFactoryServiceProvider() {
+        override fun confirmationDialog(message: String, callback: Consumer<Boolean>): Pane {
+            val button = Button(message)
+            button.setOnAction { callback.accept(true) }
+            return Pane(button).apply { id = "custom-confirmation" }
+        }
     }
 
     class TestService1 : EngineService() {
