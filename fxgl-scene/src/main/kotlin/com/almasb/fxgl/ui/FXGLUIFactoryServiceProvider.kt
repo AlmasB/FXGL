@@ -31,7 +31,7 @@ import java.util.concurrent.Callable
  *
  * @author Almas Baimagambetov (AlmasB) (almaslvl@gmail.com)
  */
-class FXGLUIFactoryServiceProvider : UIFactoryService() {
+open class FXGLUIFactoryServiceProvider : UIFactoryService() {
 
     private val log = Logger.get(javaClass)
 

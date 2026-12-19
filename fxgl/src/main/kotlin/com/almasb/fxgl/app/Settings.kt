@@ -353,6 +353,19 @@ class GameSettings(
         engineServices.remove(service)
     }
 
+    /**
+     * Removes all registered providers assignable to [oldService] and registers [newService].
+     * The new provider must have an accessible no-argument constructor.
+     * Using [addEngineService] alone leaves the default provider first in the lookup order.
+     *
+     * To customize individual controls or dialogs, extend [FXGLUIFactoryServiceProvider] or
+     * [FXGLDialogFactoryServiceProvider] and register the replacements in `initSettings`.
+     *
+     * ```java
+     * settings.setEngineServiceProvider(UIFactoryService.class, CustomUIFactory.class);
+     * settings.setEngineServiceProvider(DialogFactoryService.class, CustomDialogFactory.class);
+     * ```
+     */
     fun setEngineServiceProvider(oldService: Class<out EngineService>, newService: Class<out EngineService>) {
         engineServices.removeIf { oldService.isAssignableFrom(it) }
         addEngineService(newService)
